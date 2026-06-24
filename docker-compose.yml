@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: sicooperative_postgres
+    environment:
+      POSTGRES_USER: sicooperative
+      POSTGRES_PASSWORD: sicooperativepassword
+      POSTGRES_DB: sicooperative_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sicooperative -d sicooperative_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  spark-etl:
+    build:
+      context: ./etl
+      dockerfile: Dockerfile
+    container_name: sicooperative_spark_etl
+    environment:
+      - POSTGRES_URL=jdbc:postgresql://postgres:5432/sicooperative_db
+      - POSTGRES_USER=sicooperative
+      - POSTGRES_PASSWORD=sicooperativepassword
+      - OUTPUT_DIR=/app/output_data/csv_export
+    volumes:
+      - ./etl:/app
+      - ./tests:/app/tests
+      - ./output_data:/app/output_data
+    depends_on:
+      postgres:
+        condition: service_healthy
